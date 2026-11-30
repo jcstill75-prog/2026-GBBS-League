@@ -292,9 +292,25 @@ def format_ordinal(n):
         suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
     return f"{n}{suffix}"
 
-def format_ballot_receipt(week_num, weekly_picks, season_picks=None):
-    """Builds a concise Markdown receipt of saved picks for mobile confirmation."""
+def format_submission_timestamp(raw_ts):
+    """Formats an ISO timestamp into readable Central Time (America/Chicago)."""
+    if not raw_ts:
+        return "Not recorded"
+    try:
+        ts_dt = datetime.datetime.fromisoformat(raw_ts)
+        if ts_dt.tzinfo is None:
+            ts_dt = ts_dt.replace(tzinfo=ZoneInfo("America/Chicago"))
+        else:
+            ts_dt = ts_dt.astimezone(ZoneInfo("America/Chicago"))
+        return ts_dt.strftime("%a, %b %d at %I:%M %p CT")
+    except Exception:
+        return str(raw_ts)
+
+def format_ballot_receipt(week_num, weekly_picks, season_picks=None, timestamp_str=None):
+    """Builds a concise Markdown receipt of saved picks and timestamp for confirmation."""
     lines = []
+    if timestamp_str:
+        lines.append(f"🕒 **Saved Timestamp:** {format_submission_timestamp(timestamp_str)}")
     if season_picks:
         lines.append("**Season Projections:**")
         lines.append(f"- Winner: **{season_picks.get('winner', 'N/A')}** | Semifinalists: **{format_baker_list_display(season_picks.get('semifinalists', []))}**")
@@ -1209,6 +1225,24 @@ if tab_lead:
 
                     expander_title = f"Week {w_num} Ballot (Earned: {w_pts} pts)" if has_published else f"Week {w_num} Ballot (Pending Results)"
                     with st.expander(expander_title, expanded=False):
+                        ts_map = p_data.get("ballot_timestamps", {})
+                        raw_ts = ts_map.get(w_num, ts_map.get(str(w_num)))
+                        ts_display = "Auto-generated on 1st human ballot" if selected_card_player == "AI Brian" else format_submission_timestamp(raw_ts)
+
+                        eb_line = ""
+                        if has_published and selected_card_player != "AI Brian":
+                            if eb_pts > 0:
+                                eb_line = f"  |  <span style='color: green; font-weight: bold;'>🐦 Early Bird: +{eb_pts} pts</span>"
+                            else:
+                                eb_line = "  |  <span style='color: gray;'>🐦 Early Bird: +0 pts</span>"
+
+                        st.markdown(
+                            f"<div style='font-size: 0.85rem; color: #5D4037; margin-bottom: 8px;'>"
+                            f"🕒 <b>Submitted:</b> {ts_display}{eb_line}"
+                            f"</div>",
+                            unsafe_allow_html=True
+                        )
+
                         sb_label = "Champion" if w_int_num == 10 else "Star Baker"
                         if has_published:
                             act_w = get_week_results(w_num, weekly_results_map)
@@ -1495,6 +1529,15 @@ if tab_submit:
             saved_weekly = p_info.get("weekly_picks", {}).get(active_prediction_week, {})
             has_submitted = bool(saved_weekly) or (active_prediction_week == 2 and bool(saved_season and saved_season.get("winner")))
 
+            if has_submitted:
+                ts_map_active = p_info.get("ballot_timestamps", {})
+                raw_ts_active = ts_map_active.get(active_prediction_week, ts_map_active.get(str(active_prediction_week)))
+                st.info(
+                    f"🕒 **Current Week {active_prediction_week} Ballot Last Saved:** "
+                    f"**{format_submission_timestamp(raw_ts_active)}** "
+                    f"*(Submitting an edit will reset your Early Bird timestamp to the new save time.)*"
+                )
+
             if active_prediction_week == 2:
                 st.subheader("🌟 Week 2 Ballot & Season-Long Projections")
                 with st.form("week_2_combined_form"):
@@ -1610,8 +1653,8 @@ if tab_submit:
                                 st.session_state.league_members["AI Brian"]["weekly_picks"][2] = generate_ai_brian_weekly_picks(active_bakers, is_double_elim, 2)
                             save_league_data()
                             send_ballot_email(pred_player, 2, weekly_picks, season_picks=p_info["season_picks"])
-                            st.session_state[notice_key] = "✅ Success! Your Week 2 Ballot & Season Projections have been saved and locked in."
-                            st.session_state[receipt_key] = format_ballot_receipt(2, weekly_picks, p_info["season_picks"])
+                            st.session_state[notice_key] = f"✅ Success! Your Week 2 Ballot & Season Projections were saved on {format_submission_timestamp(now_ct)}."
+                            st.session_state[receipt_key] = format_ballot_receipt(2, weekly_picks, p_info["season_picks"], timestamp_str=now_ct)
                             st.session_state[auth_key] = False
                             st.rerun()
             else:
@@ -1748,8 +1791,8 @@ if tab_submit:
                                 st.session_state.league_members["AI Brian"]["weekly_picks"][active_prediction_week] = generate_ai_brian_weekly_picks(active_bakers, is_double_elim, active_prediction_week)
                             save_league_data()
                             send_ballot_email(pred_player, active_prediction_week, weekly_picks)
-                            st.session_state[notice_key] = f"✅ Success! Your Week {active_prediction_week} Ballot has been saved and locked in."
-                            st.session_state[receipt_key] = format_ballot_receipt(active_prediction_week, weekly_picks)
+                            st.session_state[notice_key] = f"✅ Success! Your Week {active_prediction_week} Ballot was saved on {format_submission_timestamp(now_ct)}."
+                            st.session_state[receipt_key] = format_ballot_receipt(active_prediction_week, weekly_picks, timestamp_str=now_ct)
                             st.session_state[auth_key] = False
                             st.rerun()
 
