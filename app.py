@@ -760,7 +760,7 @@ if "weekly_results" not in st.session_state:
 if "season_results" not in st.session_state:
     st.session_state.season_results = saved_state.get("season_results", {}) if saved_state else {}
 if "disputes" not in st.session_state:
-    st.session_state.disputes = saved_state.get("disputes", []) if saved_state else []
+    st.session_state.disputes = saved_state.get("disputes", []) if saved_state else {}
 if "admin_authenticated" not in st.session_state:
     st.session_state.admin_authenticated = False
 if "admin_verification_msg" not in st.session_state:
@@ -839,7 +839,7 @@ def recalculate_all_scores():
             pred_w = m_data["weekly_picks"].get(w, m_data["weekly_picks"].get(str(w), {}))
             m_data["weekly_breakdown"][w] = calculate_weekly_score(pred_w, act_w, w)
 
-    # Step 2: Star Member Bonus (+5) strictly on raw prediction scores (Guardrail #2)
+    # Step 2: Star Member Bonus (+5) strictly on raw prediction scores
     for w in all_weeks_scored:
         w_scores = [
             m_dat["weekly_breakdown"].get(w, 0)
@@ -1070,7 +1070,6 @@ if tab_lead:
 
     # --- SPECIAL WINNER BANNER (SEASON FINISHED) ---
     if season_published and not df_lb.empty:
-        # Use full tie-breaker hierarchy (Points -> Star Wins -> Chaos Variance) to crown the Champion
         top_row = df_lb.iloc[0]
         champs = df_lb[
             (df_lb["points"] == top_row["points"])
@@ -1096,7 +1095,6 @@ if tab_lead:
             chaos_var = row["chaos_var"]
             star_badge = f"  <span style='font-size: 0.85rem;' title='Star Member High Scorer Wins'>⭐ x{star_wins}</span>" if star_wins > 0 else ""
 
-            # Option 3: Compact Chaos Variance pill on rows tied on both Points & Star Wins at Week 10
             var_pill = ""
             if season_published and pts_star_counts.get((p, star_wins), 0) > 1:
                 var_pill = (
@@ -1487,7 +1485,6 @@ if tab_submit:
             active_bakers = [b for b in ALL_BAKERS if b not in curr_elim]
             is_double_elim = (active_prediction_week in st.session_state.get("double_elim_weeks", []))
 
-            # Compact active baker photo reference inside unlocked ballot
             with st.expander(f"📸 Active Bakers Reference (Week {active_prediction_week} — {len(active_bakers)} Bakers)", expanded=False):
                 render_compact_baker_strip(active_bakers)
 
@@ -1570,14 +1567,14 @@ if tab_submit:
                         if s_win == "--Select Baker--":
                             errors.append("❌ Please select a Season Winner.")
                         if len(s_semis) != 3:
-                            errors.append("❌ Please select exactly 3 Other Semifinalists.")
+                            errors.append("❌ Please select all 3 Other Semifinalists.")
                         if s_win in s_semis:
                             errors.append("❌ Your Season Winner cannot also be listed among your 3 Other Semifinalists.")
                         if weekly_picks["star_baker"] == "--Select Baker--" or weekly_picks["in_line_sb"] == "--Select Baker--" or weekly_picks["in_trouble"] == "--Select Baker--":
                             errors.append("❌ Please select a baker for Star Baker, In Line, and In Trouble (no blank dropdowns).")
                         if is_double_elim:
                             if len(weekly_picks["eliminated"]) != 2:
-                                errors.append("❌ Please select exactly 2 Eliminated bakers.")
+                                errors.append("❌ Please select all 2 Eliminated bakers.")
                         elif weekly_picks["eliminated"] == "--Select Baker--":
                             errors.append("❌ Please select an Eliminated baker.")
                         if "--Select Baker--" in weekly_picks["tech_top_3"] or "--Select Baker--" in weekly_picks["tech_bottom_3"]:
@@ -1603,7 +1600,6 @@ if tab_submit:
                         else:
                             p_info["season_picks"] = {"winner": s_win, "semifinalists": s_semis, "handshakes": s_hs, "crying": s_cry, "innuendos": s_inn}
                             p_info["weekly_picks"][2] = weekly_picks
-                            # Guardrail #1: record/reset submission timestamp
                             try:
                                 now_ct = datetime.datetime.now(ZoneInfo("America/Chicago")).isoformat()
                             except Exception:
@@ -1703,12 +1699,14 @@ if tab_submit:
                         if active_prediction_week == 10:
                             if weekly_picks["show_champion"] == "--Select Baker--":
                                 errors.append("❌ Please select a Show Champion.")
+                            if "--Select Baker--" in weekly_picks.get("tech_rank", []):
+                                errors.append("❌ Please fill in all 3 Technical Challenge ranking slots.")
                         else:
                             if weekly_picks["star_baker"] == "--Select Baker--" or weekly_picks["in_line_sb"] == "--Select Baker--" or weekly_picks["in_trouble"] == "--Select Baker--":
                                 errors.append("❌ Please select a baker for Star Baker, In Line, and In Trouble (no blank dropdowns).")
                             if is_double_elim:
                                 if len(weekly_picks["eliminated"]) != 2:
-                                    errors.append("❌ Please select exactly 2 Eliminated bakers.")
+                                    errors.append("❌ Please select all 2 Eliminated bakers.")
                             elif weekly_picks["eliminated"] == "--Select Baker--":
                                 errors.append("❌ Please select an Eliminated baker.")
 
@@ -1740,7 +1738,6 @@ if tab_submit:
                             st.error("**Ballot NOT saved — please fix the following:**\n\n" + "\n\n".join(errors))
                         else:
                             p_info["weekly_picks"][active_prediction_week] = weekly_picks
-                            # Guardrail #1: record/reset submission timestamp
                             try:
                                 now_ct = datetime.datetime.now(ZoneInfo("America/Chicago")).isoformat()
                             except Exception:
