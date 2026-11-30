@@ -19,22 +19,27 @@ st.set_page_config(
     page_title="GBBS Fantasy League 2026",
     page_icon="🧁",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
-# Custom Styling for cozy baking theme, compact left-aligned width & readable sidebar
+# Custom Styling for cozy baking theme, mobile-friendly padding & readable desktop sidebar
 st.markdown("""
 <style>
 .block-container {
     max-width: 820px;
     margin-left: 0;
     margin-right: auto;
-    padding-top: 2rem;
+    padding-top: 1.5rem;
     padding-bottom: 2rem;
-    padding-left: 2.5rem;
-    padding-right: 2rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
 }
 @media (min-width: 768px) {
+    .block-container {
+        padding-top: 2rem;
+        padding-left: 2.5rem;
+        padding-right: 2rem;
+    }
     section[data-testid="stSidebar"] {
         width: 300px !important;
         min-width: 300px !important;
