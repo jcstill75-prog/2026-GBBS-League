@@ -18,17 +18,27 @@ from supabase import create_client
 st.set_page_config(
     page_title="GBBS Fantasy League 2026",
     page_icon="🧁",
-    layout="centered",
+    layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom Styling for cozy baking theme, compact desktop width & uniform card typography
+# Custom Styling for cozy baking theme, compact left-aligned width & readable sidebar
 st.markdown("""
 <style>
 .block-container {
-    max-width: 780px;
+    max-width: 820px;
+    margin-left: 0;
+    margin-right: auto;
     padding-top: 2rem;
     padding-bottom: 2rem;
+    padding-left: 2.5rem;
+    padding-right: 2rem;
+}
+@media (min-width: 768px) {
+    section[data-testid="stSidebar"] {
+        width: 300px !important;
+        min-width: 300px !important;
+    }
 }
 .stButton>button {
     background-color: #D36B5F;
