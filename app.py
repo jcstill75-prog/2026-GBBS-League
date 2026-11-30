@@ -1044,25 +1044,27 @@ if tab_lead:
                 ascending=[False, False, True]
             ).reset_index(drop=True)
 
-        # Golf-style standard competition ranking based strictly on Total Points (e.g., Co-4th, Co-4th, 6th)
-        pts_counts = df_lb["points"].value_counts().to_dict()
+        # Only use "Co-" when players remain deadlocked on all active tiebreakers
         pts_star_counts = df_lb.groupby(["points", "star_wins"]).size().to_dict()
+        if season_published:
+            df_lb["tie_key"] = list(zip(df_lb["points"], df_lb["star_wins"], df_lb["chaos_var"]))
+        else:
+            df_lb["tie_key"] = list(zip(df_lb["points"], df_lb["star_wins"]))
+
+        key_counts = df_lb["tie_key"].value_counts().to_dict()
         ranks = []
         rank_labels = []
-        prev_pts = None
+        prev_key = None
         curr_rank = 0
         for i, row in df_lb.iterrows():
-            p = row["points"]
-            if p != prev_pts:
+            tk = row["tie_key"]
+            if tk != prev_key:
                 curr_rank = i + 1
-                prev_pts = p
+                prev_key = tk
             ranks.append(curr_rank)
-            is_tied = pts_counts[p] > 1
+            is_deadlocked = key_counts[tk] > 1
             medal = "🥇 " if curr_rank == 1 else ("🥈 " if curr_rank == 2 else ("🥉 " if curr_rank == 3 else ""))
-            if is_tied:
-                rank_labels.append(f"{medal}Co-{format_ordinal(curr_rank)}")
-            else:
-                rank_labels.append(f"{medal}{format_ordinal(curr_rank)}")
+            rank_labels.append(f"{medal}Co-{format_ordinal(curr_rank)}" if is_deadlocked else f"{medal}{format_ordinal(curr_rank)}")
         df_lb["rank_num"] = ranks
         df_lb["rank_label"] = rank_labels
 
