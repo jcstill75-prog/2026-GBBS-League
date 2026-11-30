@@ -650,12 +650,12 @@ def render_compact_baker_strip(bakers_list):
             img_tag = f'<img src="data:image/jpeg;base64,{img_b64}" style="width: 68px; height: 78px; object-fit: cover; border-radius: 6px; border: 1px solid #8D6E63;">'
         else:
             img_tag = '<div style="width: 68px; height: 78px; background-color: #EFEBE9; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: #5D4037; margin: 0 auto;">[Photo]</div>'
-        cards_html.append(f"""
-        <div style="width: 82px; text-align: center; background-color: #FFF9F5; border: 1px solid #D7CCC8; border-radius: 8px; padding: 6px 4px;">
-            {img_tag}
-            <div style="font-size: 0.78rem; font-weight: bold; color: #5D4037; margin-top: 4px; line-height: 1.15;">{baker}</div>
-        </div>
-        """)
+        cards_html.append(
+            f'<div style="width: 82px; text-align: center; background-color: #FFF9F5; border: 1px solid #D7CCC8; border-radius: 8px; padding: 6px 4px;">'
+            f'{img_tag}'
+            f'<div style="font-size: 0.78rem; font-weight: bold; color: #5D4037; margin-top: 4px; line-height: 1.15;">{baker}</div>'
+            f'</div>'
+        )
     st.markdown(
         f'<div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start;">{"".join(cards_html)}</div>',
         unsafe_allow_html=True
