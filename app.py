@@ -2181,14 +2181,25 @@ if tab_admin:
         confirm_erase = st.checkbox("I understand this will permanently erase all player prediction ballots, PINs, and published broadcast results.", key="confirm_erase_check")
         if st.button("🗑️ Erase All Competition Data", type="primary"):
             if confirm_erase:
-                if os.path.exists(DATA_FILE):
-                    try:
-                        os.remove(DATA_FILE)
-                    except Exception:
-                        pass
-                for key in list(st.session_state.keys()):
-                    del st.session_state[key]
-                st.success("All competition data successfully erased!")
-                st.rerun()
+                erase_ok = True
+                try:
+                    supabase = get_supabase_client()
+                    if supabase:
+                        supabase.table("league_storage").upsert({"id": 1, "payload": {}}).execute()
+                except Exception as e:
+                    erase_ok = False
+                    st.error(f"❌ Failed to clear Supabase data: {e}")
+
+                if erase_ok:
+                    if os.path.exists(DATA_FILE):
+                        try:
+                            os.remove(DATA_FILE)
+                        except Exception:
+                            pass
+                    for key in list(st.session_state.keys()):
+                        del st.session_state[key]
+                    st.session_state.admin_authenticated = True
+                    st.session_state.admin_verification_msg = "✅ All competition data (including Supabase cloud storage) has been permanently erased!"
+                    st.rerun()
             else:
                 st.error("Please check the confirmation box above first.")
