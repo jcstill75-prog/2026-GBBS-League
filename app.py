@@ -1039,11 +1039,10 @@ if tab_lead:
                 prev_key = tk
             ranks.append(curr_rank)
             is_tied = key_counts[tk] > 1
+            medal = "🥇 " if curr_rank == 1 else ("🥈 " if curr_rank == 2 else ("🥉 " if curr_rank == 3 else ""))
             if is_tied:
-                medal = "🥇 " if curr_rank == 1 else ("🥈 " if curr_rank == 2 else ("🥉 " if curr_rank == 3 else ""))
                 rank_labels.append(f"{medal}Co-{format_ordinal(curr_rank)}")
             else:
-                medal = "🥇 " if curr_rank == 1 else ("🥈 " if curr_rank == 2 else ("🥉 " if curr_rank == 3 else ""))
                 rank_labels.append(f"{medal}{format_ordinal(curr_rank)}")
         df_lb["rank_num"] = ranks
         df_lb["rank_label"] = rank_labels
@@ -1055,10 +1054,10 @@ if tab_lead:
         champ_pts = champs.iloc[0]["points"]
         champ_title = "Co-Champions" if len(champs) > 1 else "Champion"
         st.markdown(f"""
-        <div style="background: linear-gradient(135deg, #FFD700, #FFA500); border-radius: 12px; padding: 20px; text-align: center; color: #5D4037; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 25px;">
-            <h2 style="margin: 0; color: #5D4037; font-size: 1.8rem;">👑 2026 GBBS Fantasy League {champ_title} 👑</h2>
-            <p style="font-size: 1.4rem; font-weight: bold; margin: 10px 0 5px 0;">{champ_names}</p>
-            <p style="font-size: 1.1rem; margin: 0;">Finished in 1st Place with an astounding <b>{champ_pts} points</b>!</p>
+        <div style="max-width: 560px; background: linear-gradient(135deg, #FFD700, #FFA500); border-radius: 12px; padding: 20px; text-align: center; color: #5D4037; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 20px;">
+            <h2 style="margin: 0; color: #5D4037; font-size: 1.6rem;">👑 2026 GBBS Fantasy League {champ_title} 👑</h2>
+            <p style="font-size: 1.35rem; font-weight: bold; margin: 10px 0 5px 0;">{champ_names}</p>
+            <p style="font-size: 1.05rem; margin: 0;">Finished in 1st Place with an astounding <b>{champ_pts} points</b>!</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -1067,15 +1066,23 @@ if tab_lead:
         star_wins = row["star_wins"]
         star_badge = f"  <span style='font-size: 0.85rem;' title='Star Member High Scorer Wins'>⭐ x{star_wins}</span>" if star_wins > 0 else ""
         html_rows.append(
-            f"<tr><td><b>{row['rank_label']}</b></td>"
-            f"<td>{row['member']}{star_badge}</td>"
-            f"<td style='text-align: right;'><b>{row['points']} pts</b></td></tr>"
+            f"<tr style='border-bottom: 1px solid rgba(128, 128, 128, 0.25);'>"
+            f"<td style='padding: 10px 12px; white-space: nowrap;'><b>{row['rank_label']}</b></td>"
+            f"<td style='padding: 10px 12px;'>{row['member']}{star_badge}</td>"
+            f"<td style='padding: 10px 12px; text-align: right; white-space: nowrap;'><b>{row['points']} pts</b></td>"
+            f"</tr>"
         )
 
     st.markdown(f"""
-    <table style="width: 100%; border-collapse: collapse;">
-    <thead><tr><th style="width: 130px;">Rank</th><th>League Member</th><th style="text-align: right;">Total Points</th></tr></thead>
-    <tbody>{''.join(html_rows)}</tbody>
+    <table style="width: 100%; max-width: 560px; border-collapse: collapse; margin-bottom: 16px;">
+      <thead>
+        <tr style="border-bottom: 2px solid rgba(128, 128, 128, 0.45);">
+          <th style="width: 115px; padding: 10px 12px; text-align: left;">Rank</th>
+          <th style="padding: 10px 12px; text-align: left;">League Member</th>
+          <th style="width: 125px; padding: 10px 12px; text-align: right;">Total Points</th>
+        </tr>
+      </thead>
+      <tbody>{''.join(html_rows)}</tbody>
     </table>
     """, unsafe_allow_html=True)
 
@@ -1992,4 +1999,152 @@ if tab_admin:
                 if is_published and not edit_allowed:
                     st.error("❌ Week results are locked. Please check the 'Unlock to Edit' box above before publishing changes.")
                 else:
-                    st.session_state.weekly_results
+                    st.session_state.weekly_results[admin_selected_week] = actuals
+                    st.session_state.week_publication_timestamps[admin_selected_week] = datetime.datetime.now().isoformat()
+                    recalculate_all_scores()
+                    save_league_data()
+                    action_type = "republished and updated" if is_published else "published"
+                    st.session_state.admin_verification_msg = f"✅ **Verification Confirmed:** Week {admin_selected_week} results successfully {action_type}! All player scores, standings, and scorecards have been recalculated."
+                    st.rerun()
+
+        st.markdown("---")
+        st.subheader("🗳️ Resolve League Disputes")
+        pending_disputes = [d for d in st.session_state.get("disputes", []) if "Pending Review" in d.get("Status", "")]
+        if pending_disputes:
+            st.write("Review active pending disputes, vote in GroupMe, and record the final ruling below:")
+            for idx, disp in enumerate(st.session_state.get("disputes", [])):
+                if "Pending Review" not in disp.get("Status", ""):
+                    continue
+                st.markdown(f"**Dispute #{idx+1}** | Player: **{disp.get('Player')}** | Week: **{disp.get('Week')}** | Status: `{disp.get('Status')}`")
+                st.markdown(f"*Evidence:* {disp.get('Evidence')}")
+                st.markdown(f"*Correction Requested:* {disp.get('Correction')}")
+                c_res1, c_res2 = st.columns(2)
+                with c_res1:
+                    if st.button(f"Accept Dispute #{idx+1}", key=f"accept_disp_{idx}"):
+                        st.session_state.disputes[idx]["Status"] = "Accepted ✅"
+                        save_league_data()
+                        st.rerun()
+                with c_res2:
+                    if st.button(f"Reject Dispute #{idx+1}", key=f"reject_disp_{idx}"):
+                        st.session_state.disputes[idx]["Status"] = "Rejected ❌"
+                        save_league_data()
+                        st.rerun()
+        else:
+            st.info("No active pending disputes to resolve.")
+
+        st.markdown("---")
+        st.subheader("🔑 Reset Forgotten Player Security PIN")
+        human_players = [m for m in sorted(st.session_state.league_members.keys()) if m != "AI Brian"]
+        player_options = ["-- Select Player --"] + [f"{p} ({'🔐 PIN Active' if st.session_state.league_members[p].get('pin') else '🔓 PIN Cleared'})" for p in human_players]
+        reset_sel_selection = st.selectbox("Select Player Profile to Reset PIN:", player_options, key="admin_pin_reset_dropdown")
+        if reset_sel_selection != "-- Select Player --":
+            reset_sel_player = reset_sel_selection.split(" (")[0]
+            if st.button(f"Reset PIN for {reset_sel_player}"):
+                st.session_state.league_members[reset_sel_player]["pin"] = None
+                save_league_data()
+                st.session_state.admin_pin_reset_msg = f"✅ Security PIN for **{reset_sel_player}** has been successfully cleared!"
+                st.rerun()
+
+        st.markdown("---")
+        st.subheader("⚙️ Active Week Ballot Controls")
+        col_ctl1, col_ctl2 = st.columns(2)
+        with col_ctl1:
+            override_status = st.toggle(
+                "🔓 Enable Deadline Override (Allow Late Submissions)",
+                value=st.session_state.get("admin_deadline_override", False),
+                key="deadline_override_toggle"
+            )
+            if override_status != st.session_state.get("admin_deadline_override", False):
+                st.session_state.admin_deadline_override = override_status
+                save_league_data()
+                st.rerun()
+            if st.session_state.get("admin_deadline_override", False):
+                st.warning("⚠️ Deadline Override is active.")
+
+        with col_ctl2:
+            if active_prediction_week < 10:
+                curr_de_on = (active_prediction_week in st.session_state.get("double_elim_weeks", []))
+                de_status = st.toggle(
+                    f"⚡ Enable Double-Elimination Ballot for Week {active_prediction_week}",
+                    value=curr_de_on,
+                    key="double_elim_toggle"
+                )
+                if de_status != curr_de_on:
+                    de_list = list(st.session_state.get("double_elim_weeks", []))
+                    if de_status and active_prediction_week not in de_list:
+                        de_list.append(active_prediction_week)
+                    elif not de_status and active_prediction_week in de_list:
+                        de_list.remove(active_prediction_week)
+                    st.session_state.double_elim_weeks = sorted(de_list)
+                    save_league_data()
+                    st.rerun()
+                if de_status:
+                    st.warning(f"⚠️ Week {active_prediction_week} ballots require 2 eliminated bakers.")
+            else:
+                st.info("Double-Elimination toggle is not applicable to the Week 10 Grand Finale.")
+
+        st.markdown("---")
+        st.subheader("📥 Download League Data Backup")
+        data_payload = {
+            "league_members": st.session_state.get("league_members", {}),
+            "weekly_results": st.session_state.get("weekly_results", {}),
+            "season_results": st.session_state.get("season_results", {}),
+            "disputes": st.session_state.get("disputes", []),
+            "admin_deadline_override": st.session_state.get("admin_deadline_override", False),
+            "double_elim_weeks": st.session_state.get("double_elim_weeks", []),
+            "week_publication_timestamps": st.session_state.get("week_publication_timestamps", {})
+        }
+        st.download_button(
+            label="📥 Download Full League JSON Backup",
+            data=json.dumps(data_payload, indent=2),
+            file_name="gbbs_league_backup.json",
+            mime="application/json",
+        )
+
+        st.markdown("---")
+        st.subheader("📤 Upload & Restore League JSON Backup")
+        uploaded_backup = st.file_uploader("Choose a JSON backup file to restore", type=["json"], key="json_restore_uploader")
+        if uploaded_backup is not None:
+            if st.button("📥 Confirm & Restore Uploaded Data", type="primary", key="confirm_restore_btn"):
+                try:
+                    imported_data = _normalize_league_dict(json.load(uploaded_backup))
+                    if isinstance(imported_data, dict) and imported_data:
+                        if "league_members" in imported_data:
+                            st.session_state.league_members = imported_data["league_members"]
+                        if "weekly_results" in imported_data:
+                            st.session_state.weekly_results = imported_data["weekly_results"]
+                        if "season_results" in imported_data:
+                            st.session_state.season_results = imported_data["season_results"]
+                        if "disputes" in imported_data:
+                            st.session_state.disputes = imported_data["disputes"]
+                        if "admin_deadline_override" in imported_data:
+                            st.session_state.admin_deadline_override = imported_data["admin_deadline_override"]
+                        if "double_elim_weeks" in imported_data:
+                            st.session_state.double_elim_weeks = imported_data["double_elim_weeks"]
+                        if "week_publication_timestamps" in imported_data:
+                            st.session_state.week_publication_timestamps = imported_data["week_publication_timestamps"]
+                        recalculate_all_scores()
+                        save_league_data()
+                        st.success("✅ League data successfully restored from uploaded JSON backup!")
+                        st.rerun()
+                    else:
+                        st.error("❌ Invalid JSON format: Root element must be a non-empty dictionary.")
+                except Exception as e:
+                    st.error(f"❌ Failed to parse JSON file: {e}")
+
+        st.markdown("---")
+        st.subheader("🚨 Emergency Reset & Delete All App Data")
+        confirm_erase = st.checkbox("I understand this will permanently erase all player prediction ballots, PINs, and published broadcast results.", key="confirm_erase_check")
+        if st.button("🗑️ Erase All Competition Data", type="primary"):
+            if confirm_erase:
+                if os.path.exists(DATA_FILE):
+                    try:
+                        os.remove(DATA_FILE)
+                    except Exception:
+                        pass
+                for key in list(st.session_state.keys()):
+                    del st.session_state[key]
+                st.success("All competition data successfully erased!")
+                st.rerun()
+            else:
+                st.error("Please check the confirmation box above first.")
