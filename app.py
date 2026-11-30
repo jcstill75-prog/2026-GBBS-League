@@ -1038,27 +1038,26 @@ if tab_lead:
                 by=["points", "star_wins", "chaos_var", "member"],
                 ascending=[False, False, True, True]
             ).reset_index(drop=True)
-            df_lb["tie_key"] = list(zip(df_lb["points"], df_lb["star_wins"], df_lb["chaos_var"]))
         else:
             df_lb = df_lb.sort_values(
                 by=["points", "star_wins", "member"],
                 ascending=[False, False, True]
             ).reset_index(drop=True)
-            df_lb["tie_key"] = list(zip(df_lb["points"], df_lb["star_wins"]))
 
-        # Standard competition ranking (1, 1, 3...) with Co-1st / Co-2nd labels
-        key_counts = df_lb["tie_key"].value_counts().to_dict()
+        # Golf-style standard competition ranking based strictly on Total Points (e.g., Co-4th, Co-4th, 6th)
+        pts_counts = df_lb["points"].value_counts().to_dict()
+        pts_star_counts = df_lb.groupby(["points", "star_wins"]).size().to_dict()
         ranks = []
         rank_labels = []
-        prev_key = None
+        prev_pts = None
         curr_rank = 0
         for i, row in df_lb.iterrows():
-            tk = row["tie_key"]
-            if tk != prev_key:
+            p = row["points"]
+            if p != prev_pts:
                 curr_rank = i + 1
-                prev_key = tk
+                prev_pts = p
             ranks.append(curr_rank)
-            is_tied = key_counts[tk] > 1
+            is_tied = pts_counts[p] > 1
             medal = "🥇 " if curr_rank == 1 else ("🥈 " if curr_rank == 2 else ("🥉 " if curr_rank == 3 else ""))
             if is_tied:
                 rank_labels.append(f"{medal}Co-{format_ordinal(curr_rank)}")
@@ -1069,9 +1068,15 @@ if tab_lead:
 
     # --- SPECIAL WINNER BANNER (SEASON FINISHED) ---
     if season_published and not df_lb.empty:
-        champs = df_lb[df_lb["rank_num"] == 1]
+        # Use full tie-breaker hierarchy (Points -> Star Wins -> Chaos Variance) to crown the Champion
+        top_row = df_lb.iloc[0]
+        champs = df_lb[
+            (df_lb["points"] == top_row["points"])
+            & (df_lb["star_wins"] == top_row["star_wins"])
+            & (df_lb["chaos_var"] == top_row["chaos_var"])
+        ]
         champ_names = " & ".join(champs["member"].tolist())
-        champ_pts = champs.iloc[0]["points"]
+        champ_pts = top_row["points"]
         champ_title = "Co-Champions" if len(champs) > 1 else "Champion"
         st.markdown(f"""
         <div style="max-width: 560px; background: linear-gradient(135deg, #FFD700, #FFA500); border-radius: 12px; padding: 20px; text-align: center; color: #5D4037; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 20px;">
@@ -1082,19 +1087,33 @@ if tab_lead:
         """, unsafe_allow_html=True)
 
     html_rows = []
-    for _, row in df_lb.iterrows():
-        star_wins = row["star_wins"]
-        star_badge = f"  <span style='font-size: 0.85rem;' title='Star Member High Scorer Wins'>⭐ x{star_wins}</span>" if star_wins > 0 else ""
-        html_rows.append(
-            f"<tr style='border-bottom: 1px solid rgba(128, 128, 128, 0.25);'>"
-            f"<td style='padding: 10px 12px; white-space: nowrap;'><b>{row['rank_label']}</b></td>"
-            f"<td style='padding: 10px 12px;'>{row['member']}{star_badge}</td>"
-            f"<td style='padding: 10px 12px; text-align: right; white-space: nowrap;'><b>{row['points']} pts</b></td>"
-            f"</tr>"
-        )
+    if not df_lb.empty:
+        for _, row in df_lb.iterrows():
+            p = row["points"]
+            star_wins = row["star_wins"]
+            chaos_var = row["chaos_var"]
+            star_badge = f"  <span style='font-size: 0.85rem;' title='Star Member High Scorer Wins'>⭐ x{star_wins}</span>" if star_wins > 0 else ""
+
+            # Option 3: Compact Chaos Variance pill on rows tied on both Points & Star Wins at Week 10
+            var_pill = ""
+            if season_published and pts_star_counts.get((p, star_wins), 0) > 1:
+                var_pill = (
+                    f" <span style='display: inline-block; font-size: 0.72rem; padding: 1px 7px; "
+                    f"margin-left: 6px; border-radius: 999px; background-color: rgba(141, 110, 99, 0.22); "
+                    f"border: 1px solid rgba(141, 110, 99, 0.45); vertical-align: middle;' "
+                    f"title='Season Chaos Variance Tiebreaker (lower wins)'>Var: {chaos_var}</span>"
+                )
+
+            html_rows.append(
+                f"<tr style='border-bottom: 1px solid rgba(128, 128, 128, 0.25);'>"
+                f"<td style='padding: 10px 12px; white-space: nowrap;'><b>{row['rank_label']}</b></td>"
+                f"<td style='padding: 10px 12px;'>{row['member']}{star_badge}{var_pill}</td>"
+                f"<td style='padding: 10px 12px; text-align: right; white-space: nowrap;'><b>{p} pts</b></td>"
+                f"</tr>"
+            )
 
     st.markdown(f"""
-    <table style="width: 100%; max-width: 560px; border-collapse: collapse; margin-bottom: 16px;">
+    <table style="width: 100%; max-width: 560px; border-collapse: collapse; margin-bottom: 10px;">
       <thead>
         <tr style="border-bottom: 2px solid rgba(128, 128, 128, 0.45);">
           <th style="width: 115px; padding: 10px 12px; text-align: left;">Rank</th>
@@ -1104,6 +1123,9 @@ if tab_lead:
       </thead>
       <tbody>{''.join(html_rows)}</tbody>
     </table>
+    <div style="max-width: 560px; font-size: 0.8rem; opacity: 0.78; margin-bottom: 18px;">
+      Tiebreakers: 1) Most ⭐ Weekly Wins → 2) Lowest Chaos Variance (Var) at Week 10.
+    </div>
     """, unsafe_allow_html=True)
 
     # --- RUNNING CHAOS ACCURACY TRACKER ---
